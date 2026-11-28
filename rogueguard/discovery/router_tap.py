@@ -34,7 +34,8 @@ class RouterTap:
         self._thread = threading.Thread(target=self._run, name="router-tap", daemon=True)
 
     def start(self) -> None:
-        self._proc = subprocess.Popen(self._cmd, stdout=subprocess.PIPE,
+        # stdin kapalı: terminal (tmux) devralınırsa `incus exec` etkileşimli moda geçip CPU yakar
+        self._proc = subprocess.Popen(self._cmd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
                                       stderr=subprocess.DEVNULL, text=True)
         self._thread.start()
 
