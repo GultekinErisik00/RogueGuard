@@ -169,5 +169,9 @@
 - **Karşılaşılan sorun (4):** B2'nin rezerve ettiği IP eski bir rogue kirasında olunca dnsmasq rezervasyonu sessizce yok saydı (`not using configured address`) → 8 B2 koşusunda IP taşınmadı. `lab_ops.lease_cleanup` o IP'nin kirasını da siliyor (testli, 76 test); 8 koşu yeniden koşuldu, B2 30/30 taşındı.
 - **Kontrol:** VM `76 passed`; `results.csv` 240 satır, `error` sütunu boş.
 
+### Final demo hazırlığı (28 Kasım)
+- `experiments/demo.py` (`prep | attack | newdevice | reset`): Wazuh'u açar, askı düzeltmesi yapar, lab'ı ve demo DB'sini (`baseline.db` kopyası, canlı DB bir kez `data/rogueguard.pre-demo.db`'ye yedeklenir) sıfırlar, `protect --profile full`'u tmux `rg-demo`'da başlatır; R3 (cam-01 taklidi) ve yeni cihaz + dashboard onayı tek komutla. `run_scenarios.copy_db` ortak yardımcı. 78 test geçiyor (`tests/test_demo.py` 2 yeni).
+- **Prova (VM):** `prep` 41 sn HAZIR; `attack` TTD 0.24/0.09 sn, TTC 0.75/0.31 sn, rogue `br-quar`'da, Wazuh'ta kural 100202/T1036; `newdevice` `unknown_device` 0.13 sn, onay öncesi internet yok, onay sonrası var; `reset` 19 sn. Akış ve konuşma metni: `notes/Final Demo.md`.
+
 ### Sıradaki adım
-Raporun "Deneyler" bölümü (7A + 7B notlarından), final demo hazırlığı (1–5 Aralık; demo için `incus start wazuh`). İsteğe bağlı: R4 için ARP korumasını ayrı gösteren senaryo (rogue kendi MAC'iyle `arpspoof`), 7A injection ablasyonu.
+Raporun "Deneyler" bölümü (7A + 7B notlarından); demodan bir gün önce akışın ekran kaydı (Onayla butonu dashboard'dan elle denenecek). İsteğe bağlı: R4 için ARP korumasını ayrı gösteren senaryo (rogue kendi MAC'iyle `arpspoof`), 7A injection ablasyonu.

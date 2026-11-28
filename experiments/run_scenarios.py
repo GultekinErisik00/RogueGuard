@@ -67,10 +67,15 @@ def prepare_baseline(live_db: Path, out: Path) -> int:
 
 def fresh_run_db(mac_ips: dict[str, str]) -> None:
     """baseline.db → run.db; cihaz IP'leri canlı duruma göre güncellenir (B2 sonrası kayma)."""
+    copy_db(BASELINE_DB, RUN_DB, mac_ips)
+
+
+def copy_db(src: Path, dst: Path, mac_ips: dict[str, str]) -> None:
+    """src'yi dst'ye (eski -wal/-shm'siz) kopyalar ve {mac: ip} ile cihaz IP'lerini günceller."""
     for suffix in ("", "-wal", "-shm"):
-        Path(f"{RUN_DB}{suffix}").unlink(missing_ok=True)
-    shutil.copy(BASELINE_DB, RUN_DB)
-    conn = _connect(RUN_DB)
+        Path(f"{dst}{suffix}").unlink(missing_ok=True)
+    shutil.copy(src, dst)
+    conn = _connect(dst)
     for mac, ip in mac_ips.items():
         conn.execute("UPDATE devices SET ip=NULL WHERE ip=? AND mac!=?", (ip, mac))
         conn.execute("UPDATE devices SET ip=? WHERE mac=?", (ip, mac))
