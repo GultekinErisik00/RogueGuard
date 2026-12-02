@@ -49,6 +49,15 @@ def prepare_demo_db(baseline: Path, live: Path, backup: Path, mac_ips: dict[str,
     return made
 
 
+def clear_llm_cache(path: Path) -> bool:
+    """LLM tahmin önbelleğini siler; demoda "LLM ile Tahmin Et" canlı çağrı olarak görünsün.
+    Dosya yoksa bir şey yapmaz. Silindiyse True döner."""
+    if not path.exists():
+        return False
+    path.unlink()
+    return True
+
+
 def _live_db(cfg: dict[str, Any]) -> sqlite3.Connection:
     conn = sqlite3.connect(cfg["database"]["path"], timeout=10)
     conn.row_factory = sqlite3.Row
@@ -152,6 +161,8 @@ def prep(cfg: dict[str, Any], devices: dict[str, dict[str, Any]], wazuh: bool) -
     if prepare_demo_db(BASELINE_DB, live, live.with_name(BACKUP_NAME),
                        {devices[n]["mac"].lower(): ip for n, ip in ips.items()}):
         print(f"canlı DB yedeklendi: data/{BACKUP_NAME}")
+    if clear_llm_cache(ROOT / cfg["classify"]["cache_path"]):
+        print("LLM önbelleği silindi (dashboard'da LLM sütunu boş başlar)")
     problems += _start_daemon()
     problems += _check_dashboard()
     for name, ip in sorted(ips.items()):

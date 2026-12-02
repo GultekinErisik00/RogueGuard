@@ -52,3 +52,12 @@ def test_demo_db_updates_ips(tmp_path):
     conn = db.connect(str(live))
     assert conn.execute("SELECT ip FROM devices WHERE mac=?", (CAM,)).fetchone()[0] == "10.20.0.190"
     conn.close()
+
+
+def test_clear_llm_cache_removes_file_once(tmp_path):
+    cache = tmp_path / "llm_cache.json"
+    cache.write_text('{"abc": {"label": "camera"}}')
+
+    assert demo.clear_llm_cache(cache) is True
+    assert not cache.exists()
+    assert demo.clear_llm_cache(cache) is False   # dosya yokken sessizce geçer
