@@ -30,6 +30,7 @@ log = logging.getLogger("rogueguard.decision")
 PROFILES = ("allowlist", "fingerprint", "full")
 FP_MSG_TYPES = {"discover", "request"}
 IP_SOURCES = {"arp", "dhcp"}                             # IP sadece bunlardan güvenilir okunur
+LAST_SEEN_EVERY = 30                                     # sn: devices.last_seen en fazla bu sıklıkla yazılır
 IpChangeHook = Callable[[str, str | None, str], None]    # (mac, eski_ip, yeni_ip)
 AlertHook = Callable[[sqlite3.Connection, int], None]    # (bağlantı, alarm id) → aksiyon (6.4)
 DHCP_FEATURES = ("hostname", "opt55", "vendor_class")   # DHCP paketinden okunan özellikler
@@ -80,6 +81,7 @@ class DecisionEngine:
         self._clock = clock
         self._on_ip_change = on_ip_change
         self._on_alert = on_alert
+        self._seen_at: dict[str, float] = {}   # mac → son last_seen yazımı (DB'yi yormamak için)
 
     def _conn(self) -> sqlite3.Connection:
         if self._injected is not None:
@@ -97,6 +99,7 @@ class DecisionEngine:
         if row is None:
             self._raise_unknown(conn, mac, ip, data)
             return
+        self._touch(conn, mac)
         if row["status"] == "pending" and ip and source in IP_SOURCES and ip != row["ip"]:
             # Dashboard onay ekranı IP'yi göstersin. Onaylı bir cihazın IP'si yazılmaz:
             # sahte ARP ile "ağ geçidi benim" diyen cihazın kaydı o IP'yi almasın.
@@ -116,6 +119,14 @@ class DecisionEngine:
             reason = self._behavior.check(mac, inventory_profile(row), data)
             if reason:
                 self._alert(conn, mac, ip or row["ip"], "abnormal_behavior", reason)
+
+    def _touch(self, conn: sqlite3.Connection, mac: str) -> None:
+        """Bilinen cihazın last_seen'ini günceller; cihaz başına en fazla LAST_SEEN_EVERY sn'de bir."""
+        now = self._clock()
+        if now - self._seen_at.get(mac, float("-inf")) < LAST_SEEN_EVERY:
+            return
+        conn.execute("UPDATE devices SET last_seen=? WHERE mac=?", (now, mac))
+        self._seen_at[mac] = now
 
     def on_arp(self, ts: float, ether_src: str, hwsrc: str, psrc: str, pdst: str) -> None:
         """PortTap kancası: ARP zehirleme ve ARP süpürme kontrolü (sadece `full` profilde)."""

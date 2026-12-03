@@ -149,3 +149,22 @@ def test_alert_hook_receives_new_alert_id(tmp_path):
     engine._on_alert = lambda c, alert_id: seen.append(alert_id)
     engine.on_observation(ROGUE_MAC, "10.20.0.150", "arp", {})
     assert seen == [alerts(conn)[0]["id"]]
+
+
+def _last_seen(conn, mac):
+    return conn.execute("SELECT last_seen FROM devices WHERE mac=?", (mac,)).fetchone()[0]
+
+
+def test_last_seen_is_refreshed_by_observations_at_most_every_30s(tmp_path):
+    engine, conn, clock = make_engine(tmp_path)
+    engine.on_observation(CAM["mac"], CAM["ip"], "arp", {})
+    assert _last_seen(conn, CAM["mac"]) == 1000.0
+
+    clock.now += 10                                    # 30 sn dolmadı → yazılmaz
+    engine.on_observation(CAM["mac"], CAM["ip"], "traffic", {})
+    assert _last_seen(conn, CAM["mac"]) == 1000.0
+
+    clock.now += 25                                    # 35 sn geçti → güncellenir
+    engine.on_observation(CAM["mac"], CAM["ip"], "mdns", {})
+    assert _last_seen(conn, CAM["mac"]) == 1035.0
+    assert alerts(conn) == []
